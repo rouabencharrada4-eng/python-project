@@ -24,6 +24,7 @@ import streamlit as st
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from src.dashboard import theme  # noqa: E402
 from src.fetch import FetchError, fetch  # noqa: E402
 
 API = os.environ.get("XDR_API", "http://127.0.0.1:8000").rstrip("/")
@@ -31,7 +32,7 @@ LOGO = str(Path(__file__).resolve().parent / "assets" / "tekup_logo.png")
 PAGES = Path(__file__).resolve().parents[2] / "data" / "raw" / "pages"
 RESULTS = Path(__file__).resolve().parents[2] / "docs" / "report" / "results"
 ACTIONS = ["log", "alert", "block"]
-COLORS = ["#898781", "#fab219", "#d03b3b"]
+COLORS = [theme.GREEN, theme.YELLOW, theme.RED]  # log, alert, block
 ICONS = {"log": "✅ log", "alert": "⚠️ alert", "block": "⛔ block"}
 
 
@@ -52,7 +53,9 @@ PLAIN = {"domain is on the whitelist": "You marked this site as trusted.",
          "the page was suspended or reported as unsafe": "The page was suspended or reported as unsafe."}
 
 VERDICTS = ["Phishing", "Not phishing", "Not judged"]
-VERDICT_COLORS = ["#d03b3b", "#3987e5", "#898781"]
+VERDICT_COLORS = [theme.RED, theme.GREEN, theme.GREY]
+ROW_STYLES = {ICONS["log"]: "background-color: #E7F6EC", ICONS["alert"]: "background-color: #FFF5CC",
+              ICONS["block"]: "background-color: #FDECEC"}
 
 
 def call(method: str, path: str, **kwargs) -> httpx.Response:
@@ -92,9 +95,8 @@ def verdict_donut(df: pd.DataFrame):
                         scale=alt.Scale(domain=counts.label.tolist(), range=colors),
                         legend=alt.Legend(orient="bottom", direction="vertical", symbolStrokeWidth=0)),
         tooltip=["verdict:N", alt.Tooltip("pages:Q", title="Pages"), alt.Tooltip("share:Q", title="Share", format=".1%")])
-    # mid-grey stays readable on both the light and the dark theme
     total = alt.Chart(pd.DataFrame({"t": [f"{len(df)} pages"]})).mark_text(
-        fontSize=18, fontWeight="bold", color="#898781").encode(text="t:N")
+        fontSize=18, fontWeight="bold", color=theme.NAVY).encode(text="t:N")
     st.altair_chart((ring + total).properties(height=320), width="stretch")
 
 
@@ -117,7 +119,8 @@ def verdict(res: dict, url: str):
     st.text(f"Address checked: {defang(url)}")
     trusted = res["address"] == "official"  # then the address decides, not the score
     if score is not None and not notice and not trusted:
-        st.progress(score / 100, text=f"Risk score: {score} out of 100")
+        with st.container(key=f"risk-{res['action']}"):
+            st.progress(score / 100, text=f"Risk score: {score} out of 100")
     for reason in res["reasons"]:
         if reason.startswith("the page says it belongs to"):
             st.text(f"• {reason[0].upper()}{reason[1:]}.")
@@ -180,10 +183,10 @@ def overview():
     events = [e for e in call("GET", "/events", params={"limit": 1000}).json() if e["kind"] == "analysis"]
     blocked = call("GET", "/blocklist").json()
     count = {a: sum(e["action"] == a for e in events) for a in ACTIONS}
-    for col, (label, value) in zip(st.columns(4), [("Pages analysed", len(events)), ("⚠️ Alerts", count["alert"]),
-                                                  ("⛔ Block decisions", count["block"]),
-                                                  ("Domains blocked now", len(blocked))]):
-        col.metric(label, value, border=True)
+    figures = [("total", "Pages analysed", len(events)), ("alert", "⚠️ Alerts", count["alert"]),
+               ("block", "⛔ Block decisions", count["block"]), ("domains", "Domains blocked now", len(blocked))]
+    for col, (key, label, value) in zip(st.columns(4), figures):
+        col.container(key=f"metric-{key}").metric(label, value, border=True)
     if not events:
         st.info("No analysis yet. Check a link, or send pages to the API.")
         return
@@ -203,7 +206,7 @@ def overview():
     with right:
         st.subheader("Responses over time")
         st.altair_chart(alt.Chart(counts).mark_bar(size=24).encode(
-            x=alt.X("period:O", title=None, sort=alt.SortField("start"), axis=alt.Axis(labelAngle=0)),
+            x=alt.X("period:O", title=None, sort=counts.sort_values("start").period.unique().tolist(), axis=alt.Axis(labelAngle=0)),
             y=alt.Y("pages:Q", title="Pages", axis=alt.Axis(tickMinStep=1)),
             color=alt.Color("action:N", title="Response", scale=alt.Scale(domain=ACTIONS, range=COLORS),
                             legend=alt.Legend(symbolStrokeWidth=0)),
@@ -214,14 +217,16 @@ def overview():
     st.subheader("Recent analyses")
     chosen = st.multiselect("Show responses", ACTIONS, default=ACTIONS)
     table = df[df.action.isin(chosen)]
-    st.dataframe(pd.DataFrame({
+    rows = pd.DataFrame({
         "Time": table.time.dt.strftime("%Y-%m-%d %H:%M:%S"),
         "Response": table.action.map(ICONS),
         "Severity": table.level,
         "Risk score": (table.probability * 100).round(1),
         "URL (defanged)": table.url.map(lambda u: defang(u) if isinstance(u, str) else ""),
         "Why": table.details.map("; ".join),
-    }), hide_index=True, width="stretch", placeholder="—")  # no score: not judged, or not analysed
+    })
+    st.dataframe(rows.style.map(lambda v: ROW_STYLES.get(v, ""), subset=["Response"]).format(precision=1, na_rep="—"),
+                 hide_index=True, width="stretch", placeholder="—")  # no score: not judged, or not analysed
     st.caption("Latest 1000 events. Refreshes every 5 seconds.")
 
 
@@ -290,7 +295,7 @@ def why(clues: list[dict]):
         y=alt.Y("clue:N", sort=None, title=None, axis=alt.Axis(labelLimit=320)),
         color=alt.Color("effect:N", title=None, legend=alt.Legend(orient="top", symbolStrokeWidth=0),
                         scale=alt.Scale(domain=["Towards phishing", "Towards legitimate"],
-                                        range=["#d03b3b", "#3987e5"])),
+                                        range=[theme.RED, theme.GREEN])),
         tooltip=["clue:N", alt.Tooltip("value:Q", title="This page"),
                  alt.Tooltip("typical:Q", title="Typical legitimate page"), alt.Tooltip("points:Q", title="Effect")],
     ).properties(height=34 * len(df) + 40), width="stretch")
@@ -350,9 +355,11 @@ def performance():
 
 
 st.set_page_config(page_title="XDR phishing supervision", page_icon=LOGO, layout="wide")
-logo, title = st.columns([1, 8], vertical_alignment="center")
-logo.image(LOGO, width=96)
-title.header("XDR — phishing detector")
+theme.apply()
+with st.container(key="banner"):
+    logo, title = st.columns([1, 8], vertical_alignment="center")
+    logo.image(LOGO, width=96)
+    title.header("XDR — phishing detector")
 message = st.empty()  # always present, so a message does not move the tabs and reset the chosen one
 if "flash" in st.session_state:
     kind, text = st.session_state.pop("flash")
