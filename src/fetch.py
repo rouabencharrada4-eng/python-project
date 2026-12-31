@@ -21,6 +21,9 @@ MAX_REDIRECTS = 10
 HEADERS = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
                          "Chrome/141.0 Safari/537.36 XDR-sensor/1.0",
            "Accept": "text/html,application/xhtml+xml"}
+# Wikimedia refuses programs that pose as a browser: it wants a name and a way to reach the authors
+WIKIMEDIA = ("wikipedia.org", "wikimedia.org", "wiktionary.org", "wikidata.org")
+WIKIMEDIA_AGENT = "XDR-sensor/1.0 (https://github.com/rouabencharrada4-eng/python-project)"
 
 
 class FetchError(Exception):
@@ -58,9 +61,16 @@ def _refuse_internal(host: str) -> None:
             raise FetchError("This is an internal address (this computer or the local network): not allowed.")
 
 
+def _agent(host: str) -> str:
+    host = host.lower().rstrip(".")
+    ours = any(host == d or host.endswith("." + d) for d in WIKIMEDIA)
+    return WIKIMEDIA_AGENT if ours else HEADERS["User-Agent"]
+
+
 def _refusal(status: int) -> str:
     if status in (401, 403, 429):
-        return f"The site refuses to send its page to programs (error {status})."
+        return (f"The site refuses to send its page to programs (error {status}). To check it, open the page, "
+                "press Ctrl+U, copy everything and paste it in the Analyse a page tab.")
     if status == 404:
         return "That page does not exist on the site (error 404)."
     return f"The site answered with an error ({status})."
@@ -73,7 +83,8 @@ def fetch(link: str, transport: httpx.BaseTransport | None = None) -> tuple[str,
         with httpx.Client(headers=HEADERS, timeout=20, transport=transport) as client:
             for _ in range(MAX_REDIRECTS + 1):
                 _refuse_internal(urlsplit(url).hostname)
-                with client.stream("GET", url) as r:
+                agent = {"User-Agent": _agent(urlsplit(url).hostname)}
+                with client.stream("GET", url, headers=agent) as r:
                     if r.is_redirect and "location" in r.headers:
                         url = normalise(urljoin(url, r.headers["location"]))
                         continue
