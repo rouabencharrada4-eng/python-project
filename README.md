@@ -115,7 +115,7 @@ HTML page -> real page? -> common layout -> 64 clues -> XGBoost -> risk score 0-
 | Score of 66 or more | Block the domain for 24 hours |
 | Score of 15.7 or more, confirmed by Suricata or Wazuh | Block |
 | Very small page (under 2,000 characters, or under 60 of visible text) with a high score | Alert only, because the model is less reliable on these |
-| Domain on the whitelist | Never blocked |
+| Domain on the whitelist | Log only: never blocked and no alert, even if a sensor reported it |
 | Page that cannot be analysed | Alert |
 
 Both limits were chosen on the validation pages: 15.7 to catch 95% of phishing, 66 to block at most 1% of legitimate pages.
@@ -125,7 +125,7 @@ Both limits were chosen on the validation pages: 15.7 to catch 95% of phishing, 
 - a short list of official hosts (paypal.com, accounts.google.com...). Only those exact hosts are trusted, not their other sub-domains, because platforms such as sites.google.com let anyone publish;
 - the address the page gives as its own (its `canonical` link or `og:url` tag). A copy often keeps the original's.
 
-The 64 clues describe how the page is built: forms and password boxes, links that go nowhere, outside sites, amount of text, scripts and so on. 38 come from the dataset; we added 26, which raised validation accuracy from 92.3% to 95.2%. For each page, the dashboard shows the 8 clues that moved the score the most.
+The 64 clues describe how the page is built: forms and password boxes, links that go nowhere, outside sites, amount of text, scripts and so on. 38 come from the dataset; we added 26, which raised validation accuracy from 92.3% to 95.2%. For each page, the dashboard shows the 8 clues that moved the score the most (in **Check a link**, open **Details for the curious**).
 
 ## Installation
 
@@ -157,7 +157,7 @@ python -m streamlit run src/dashboard/app.py
 
 Open http://127.0.0.1:8501. The API documentation is at http://127.0.0.1:8000/docs.
 
-**Quick demo:** in **Check a link**, paste a web address and press **Check**. The answer is **Phishing**, **Suspicious**, **Not phishing**, or **Could not judge** when the site gives no real page. Three buttons try examples: Google, Wikipedia, and our own fake login page (`samples/suspicious_login.html`), which is judged phishing and its address blocked; undo that in **Blocklist**. To judge a saved file or pasted code, use **Analyse a page**. We wrote the sample pages ourselves; they are harmless.
+**Quick demo:** in **Check a link**, paste a web address and press **Check**. The answer is **Phishing**, **Suspicious**, **Not phishing**, or **Could not judge** when the site gives no real page. Three buttons try examples: Google, Wikipedia, and our own fake login page (`samples/suspicious_login.html`), which is judged phishing and its address blocked; undo that in **Blocklist**. Google and Wikipedia are accepted because their address is on the list of official hosts, so no risk score is shown for them. To judge a saved file or pasted code, use **Analyse a page**. We wrote the sample pages ourselves; they are harmless.
 
 ## Running it with Docker
 
@@ -286,7 +286,7 @@ The notebook `notebooks/01_supervised/phishing_rf_xgboost.ipynb` walks through t
 | `data/processed` | Clean data, split, trained models, limits |
 | `docs/report/results` | Tables and plots |
 | `notebooks` | Walk-through of the supervised results |
-| `samples` | Two example pages |
+| `samples` | Four example pages: one legitimate, three fake login pages |
 | `lab` | The sensor of the Docker test lab, and first containers for the other attack scenarios |
 | `Dockerfile`, `compose.yaml`, `configs/docker` | Running the system with Docker |
 
