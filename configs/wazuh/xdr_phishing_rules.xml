@@ -1,0 +1,25 @@
+<!-- Wazuh rules for the phishing detector. Installed as /var/ossec/etc/rules/xdr_phishing_rules.xml -->
+<group name="xdr_phishing,">
+  <rule id="100200" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="integration">^xdr_phishing$</field>
+    <description>XDR: page analysed, nothing suspicious ($(xdr.domain))</description>
+  </rule>
+  <rule id="100201" level="7">
+    <if_sid>100200</if_sid>
+    <field name="xdr.action">^alert$</field>
+    <description>XDR: page to check, risk score $(xdr.risk_score) ($(xdr.domain))</description>
+    <mitre><id>T1566</id></mitre>
+  </rule>
+  <rule id="100202" level="12">
+    <if_sid>100200</if_sid>
+    <field name="xdr.action">^block$</field>
+    <description>XDR: phishing domain blocked, risk score $(xdr.risk_score) ($(xdr.domain))</description>
+    <mitre><id>T1566</id></mitre>
+  </rule>
+  <rule id="100203" level="5">
+    <if_sid>100200</if_sid>
+    <field name="xdr.kind">^unblock$|^whitelist_add$|^whitelist_remove$</field>
+    <description>XDR: list changed by an operator, $(xdr.kind) ($(xdr.domain))</description>
+  </rule>
+</group>

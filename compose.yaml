@@ -1,0 +1,73 @@
+# The detector, its dashboard and a small test lab.
+#   docker compose up -d --build                                   start
+#   docker compose run --rm sensor http://intranet.test:8080/legitimate_page.html http://account-check.test:8080/suspicious_login.html
+#   docker compose run --rm tests                                  run the tests
+#   docker compose down                                            stop
+# The two web ports are reachable from this computer only.
+name: xdr-phishing
+
+x-detector: &detector
+  build: .
+  image: xdr-phishing
+
+services:
+  api:
+    <<: *detector
+    environment:
+      XDR_ALLOWED_HOSTS: api
+      XDR_DB: /data/xdr.db
+      XDR_WAZUH_DIR: /wazuh
+      XDR_API_KEY: ${XDR_API_KEY:-}
+    ports: ["127.0.0.1:8000:8000"]
+    volumes:
+      - xdr-data:/data
+      - ./data/wazuh:/wazuh   # the two files shared with Wazuh
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      retries: 30
+
+  dashboard:
+    <<: *detector
+    command: python -m streamlit run src/dashboard/app.py --server.address 0.0.0.0 --server.port 8501 --server.headless true --browser.gatherUsageStats false
+    environment:
+      XDR_API: http://api:8000
+      XDR_API_KEY: ${XDR_API_KEY:-}
+      XDR_LAB_HOSTS: intranet.test,account-check.test   # the link checker may visit our lab
+    ports: ["127.0.0.1:8501:8501"]
+    volumes:
+      - ./data/raw/pages:/app/data/raw/pages:ro   # sample pages to pick from, when the dataset is there
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:   # lets "up --wait" return only when the screen can be opened
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8501/_stcore/health')"]
+      interval: 3s
+      retries: 30
+
+  lab-web:   # a web site of our own to test against: the two pages in samples/, under two names
+    <<: *detector
+    command: python -m http.server 8080 --directory /app/samples
+    networks:
+      default:
+        aliases: [intranet.test, account-check.test]
+
+  sensor:    # plays the part of a proxy: fetches a page and asks the detector
+    <<: *detector
+    profiles: [tools]
+    entrypoint: ["python", "lab/sensor.py"]
+    environment:
+      XDR_API: http://api:8000
+      XDR_LAB_HOSTS: intranet.test,account-check.test
+    depends_on:
+      api: {condition: service_healthy}
+      lab-web: {condition: service_started}
+
+  tests:
+    <<: *detector
+    profiles: [tools]
+    command: python -m pytest tests -q -p no:cacheprovider
+    volumes:
+      - ./data/raw/pages:/app/data/raw/pages:ro   # tests that need it are skipped when it is empty
+
+volumes:
+  xdr-data:

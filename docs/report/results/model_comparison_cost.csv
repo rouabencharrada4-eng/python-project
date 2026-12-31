@@ -1,0 +1,6 @@
+model,train_seconds,score_one_page_ms,size_mb
+Logistic Regression,0.261,3.758,0.006
+Decision Tree,0.571,1.68,0.153
+Random Forest,2.564,68.462,46.015
+Random Forest (tuned),14.227,163.821,98.294
+XGBoost (final),4.653,12.894,2.155

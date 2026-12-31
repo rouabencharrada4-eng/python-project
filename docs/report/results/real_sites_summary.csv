@@ -1,0 +1,9 @@
+set,pages,measure,with,flagged,blocked
+real sites of companies never seen,173,"legitimate page, wrongly flagged",model only,0.052,0.0
+real sites of companies never seen,173,"legitimate page, wrongly flagged",whole detector,0.052,0.0
+real sites of companies never seen,173,"altered copy, caught",model only,0.4104,0.2254
+real sites of companies never seen,173,"altered copy, caught",whole detector,0.9653,0.3468
+"never-seen sites of the hard kinds (login, French, Arabic, little text)",77,"legitimate page, wrongly flagged",model only,0.039,0.0
+"never-seen sites of the hard kinds (login, French, Arabic, little text)",77,"legitimate page, wrongly flagged",whole detector,0.0519,0.013
+"never-seen sites of the hard kinds (login, French, Arabic, little text)",77,"altered copy, caught",model only,0.4286,0.1818
+"never-seen sites of the hard kinds (login, French, Arabic, little text)",77,"altered copy, caught",whole detector,0.9481,0.3247

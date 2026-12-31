@@ -1,0 +1,7 @@
+model,only_xgb_right,only_other_right,mcnemar_p,xgb_minus_other_roc_auc,roc_auc_ci_low,roc_auc_ci_high,xgb_minus_other_recall_at_2pct_fpr,recall_at_2pct_fpr_ci_low,recall_at_2pct_fpr_ci_high
+Logistic Regression,161,28,0.0,0.02689,0.02078,0.03351,0.31032,0.24532,0.40437
+Decision Tree,142,41,0.0,0.08613,0.07406,0.09806,0.66759,0.61909,0.70734
+Random Forest,40,18,0.00535,0.00132,-0.00148,0.00405,0.02722,0.0071,0.04567
+Random Forest (tuned),29,18,0.14387,0.0011,-0.00168,0.00375,0.01555,-0.00604,0.0375
+Soft voting RF+XGB,11,7,0.48068,-0.00036,-0.00265,0.00183,-0.00042,-0.0131,0.00982
+Stacking RF+XGB,13,11,0.83882,-0.00018,-0.00262,0.0021,0.00045,-0.01322,0.01218
